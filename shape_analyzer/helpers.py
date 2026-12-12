@@ -93,27 +93,23 @@ def generate_batch(shape: str, reg_pct_array: np.ndarray) -> np.ndarray:
     return imgs
 
 
-cfg.CACHE_DIR.mkdir(exist_ok=True)
-_NPZ_CACHE: dict[str, np.lib.npyio.NpzFile] = {}
-
-
 def load_npz(path: Path):
-    if path.as_posix() not in _NPZ_CACHE:
-        _NPZ_CACHE[path.as_posix()] = np.load(path, mmap_mode="r")
-    return _NPZ_CACHE[path.as_posix()]
+    # A forced rebuild must not reuse an open handle to the previous archive.
+    return np.load(path, allow_pickle=False)
 
 
 @functools.lru_cache(maxsize=None)
 def _qd_array(shape: str):
+    cfg.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     p = cfg.CACHE_DIR / f"{shape}.npy"
     if not p.exists():
         url = (
             "https://storage.googleapis.com/quickdraw_dataset/full/numpy_bitmap/"
             f"{shape}.npy"
         )
-        with requests.get(url, stream=True) as r:
+        with requests.get(url, stream=True, timeout=60) as r:
             r.raise_for_status()
             with open(p, "wb") as f:
                 for chunk in r.iter_content(1 << 16):
                     f.write(chunk)
-    return np.load(p, mmap_mode="r")
+    return np.load(p, mmap_mode="r", allow_pickle=False)

@@ -58,7 +58,7 @@ def _load_model():
     from shape_analyzer.model import ShapeNet
 
     model = ShapeNet(n_cls=len(LABELS))
-    model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu"))
+    model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu", weights_only=True))
     model.eval()
 
     _model = model

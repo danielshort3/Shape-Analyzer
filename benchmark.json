@@ -1,0 +1,69 @@
+{
+  "model": "two-convolution CPU baseline",
+  "seed": 42,
+  "epochs": 5,
+  "training_rows": 25000,
+  "input_sha256": {
+    "circle": "edeeb735e0b2caecc9ee6a2239e0316177ceb5e030f1e085575d9a93a53d84ea",
+    "triangle": "a7f8bcc974fbeca129736d3bf60284bb825a9267cf51be3c2ace42a453175bde",
+    "square": "8dcac3fe773607457cdcfd529824ee7c7c19e8f4803b223585627363b7ea0d63",
+    "hexagon": "51aab1d49e9d2c8cda4452b7c5ae2074e3134cd4dbbbbc60f6899485486d2d1b",
+    "octagon": "3a1beb8bf0426cd381614b65a0eb3a24e9d6243b141c6ea56d84ce845f279313"
+  },
+  "torch": "2.15.0+cpu",
+  "numpy": "2.5.4",
+  "correct": 4148,
+  "total": 5000,
+  "accuracy": 0.8296,
+  "recall": {
+    "circle": 0.921,
+    "triangle": 0.965,
+    "square": 0.958,
+    "hexagon": 0.603,
+    "octagon": 0.701
+  },
+  "class_order": [
+    "circle",
+    "triangle",
+    "square",
+    "hexagon",
+    "octagon"
+  ],
+  "confusion_actual_rows_predicted_columns": [
+    [
+      921,
+      4,
+      16,
+      10,
+      49
+    ],
+    [
+      9,
+      965,
+      16,
+      1,
+      9
+    ],
+    [
+      10,
+      9,
+      958,
+      2,
+      21
+    ],
+    [
+      50,
+      6,
+      24,
+      603,
+      317
+    ],
+    [
+      101,
+      4,
+      30,
+      164,
+      701
+    ]
+  ]
+}

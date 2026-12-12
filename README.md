@@ -1,70 +1,49 @@
-# Shape-Analyzer
+# Shape Analyzer
 
-Shape‑Analyzer is a small demonstration project that recognises basic hand drawn
-shapes.  It provides a simple end‑to‑end pipeline covering data preparation,
-model training and an example inference endpoint.  The project is intentionally
-minimal and is intended as a teaching and recruitment sample rather than a
-production system.
+I compared five QuickDraw shape classes to find where the classifier confuses similar drawings. A small CPU model identified **4,148 of 5,000 sketches (82.96%)** in one balanced holdout. It confused hexagons with octagons in either direction 481 times, accounting for 56.5% of its 852 errors.
 
-The model predicts one of five shapes – circle, triangle, square, hexagon or
-octagon – from a single monochrome image.  A compact ResNet18 encoder is trained
-using PyTorch Lightning.  Training data comes from the publicly available Google
-QuickDraw sketch dataset, with helper utilities to download and cache the
-relevant classes.  The repo also contains optional code for generating synthetic
-outlines to experiment with data augmentation.
+The measured model has two convolutional layers. The serverless demo uses a separate ResNet18 architecture. This checkout lacks the trained ResNet18 weights, so the table applies only to the CPU baseline.
 
-## Setup
+## Reproduce the comparison
 
-Install the required packages before running the training or inference scripts:
+Use Python 3.13 and install PyTorch and NumPy. The recorded run used CPU PyTorch 2.15.0 and NumPy 2.5.4 with four threads. Download the five [Google Quick, Draw! bitmap arrays](https://github.com/googlecreativelab/quickdraw-dataset) into a local directory, then run the benchmark from the repository root. The bitmap data is subject to the dataset's [CC BY 4.0 attribution terms](https://creativecommons.org/licenses/by/4.0/).
 
 ```bash
-pip install -r requirements.txt
+python -m pip install numpy torch
+python -c "from pathlib import Path; from urllib.request import urlretrieve; from shape_analyzer.config import cfg; d=Path('qd_cache'); d.mkdir(exist_ok=True); [urlretrieve('https://storage.googleapis.com/quickdraw_dataset/full/numpy_bitmap/'+s+'.npy', d/(s+'.npy')) for s in cfg.CLASSES]"
+python -m shape_analyzer.benchmark --cache qd_cache
 ```
 
-Training uses the Lightning framework.  After training completes, the script
-automatically extracts the raw weights from the best `.ckpt` file and writes a
-`model.pt` file into the `checkpoints` directory.  The inference script loads
-this `.pt` directly without needing Lightning installed.
+[Recorded counts and input fingerprints](benchmark.json) include the file SHA-256 values. The classifier takes normalized 28 × 28 bitmaps, trains for five fixed epochs with Adam and evaluates once. Seed 42 determines the split, initial weights and minibatch order. Hardware and library versions can affect exact results.
 
-## Usage
+| Actual class | Circle | Triangle | Square | Hexagon | Octagon | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Circle | 921 | 4 | 16 | 10 | 49 | 92.1% |
+| Triangle | 9 | 965 | 16 | 1 | 9 | 96.5% |
+| Square | 10 | 9 | 958 | 2 | 21 | 95.8% |
+| Hexagon | 50 | 6 | 24 | 603 | 317 | 60.3% |
+| Octagon | 101 | 4 | 30 | 164 | 701 | 70.1% |
 
-**Train a model**
+Each row contains 1,000 held-out drawings. The five count columns are predictions. A useful next test would compare corner-sensitive features on a separate validation set before touching another holdout.
+
+## Split design
+
+The earlier pipeline drew development and holdout samples independently, so the same drawing could enter both. [The shared split](shape_analyzer/split.py) now makes one seeded permutation per class. Its first 50,000 indices are for development, the next 10,000 for evaluation. The CPU baseline uses the first 5,000 development and 1,000 evaluation rows per class. It rejects exact image matches across those subsets. Bitmap files do not identify artists, so artist independence is unknown. The balanced sample does not measure performance on live drawings.
+
+## Original ResNet18 pipeline
+
+Install `requirements.txt` and run `python shapes_pipeline.py` to train the larger model. Development rows are divided 90/10 for fitting and validation. Validation loss selects the checkpoint. The exported weights go to `checkpoints/model.pt`. The bitmap cache stores source indices and resizes images on demand. If you have older generated archives, keep a backup and regenerate the two files together.
 
 ```bash
-python shapes_pipeline.py
+python -c "from shape_analyzer.data import build_qd_dataset, build_qd_holdout; build_qd_dataset(force=True); build_qd_holdout(force=True)"
 ```
 
-This downloads the QuickDraw shape sketches (a few hundred megabytes), builds
-the training and validation splits and trains a classifier.  The final weights
-are written to `checkpoints/model.pt`.
-
-**Try the interactive demo**
+Start the local demo with the following command, draw with the mouse and press **s** to classify.
 
 ```bash
-python - <<'PY'
-from pathlib import Path
-from shape_analyzer.demo import interactive_demo
-interactive_demo(Path('checkpoints/model.pt'))
-PY
+python -c "from pathlib import Path; from shape_analyzer.demo import interactive_demo; interactive_demo(Path('checkpoints/model.pt'))"
 ```
 
-Use the mouse to draw on the canvas and press **s** to see the predicted class.
+The [Lambda handler](inference.py) accepts a base64 image and returns a class and confidence. Reproducing the CPU results requires neither that service nor ResNet18 training.
 
-**Serverless inference**
-
-`inference.py` implements a minimal AWS Lambda handler that expects a
-base‑64‑encoded image in the request body.  It returns the predicted class and
-confidence as JSON.  See `local_test.py` for an example of invoking the handler
-locally.
-
-## Tests
-
-Unit tests cover the dataset utilities and help ensure the demo code runs on new
-environments.  After installing the requirements you can run:
-
-```bash
-pytest
-```
-
-This repository is lightweight and self‑contained, making it a straightforward
-example for demonstrating machine learning proficiency to recruiters.
+Run `python -m pytest -q` after installing the project requirements and pytest. The tests cover cache rebuild order, split separation, stale archive rejection, image transforms and confusion-matrix orientation.
