@@ -79,7 +79,7 @@ def train() -> Path:
     trainer.fit(lit, train_dataloaders=dl_tr, val_dataloaders=dl_va)
 
     ckpt_path = ckpt_cb.best_model_path
-    state = torch.load(ckpt_path, map_location="cpu")
+    state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     weights = {k.replace("model.", ""): v for k, v in state["state_dict"].items()}
     out_path = cfg.CKPT_DIR / "model.pt"
     torch.save(weights, out_path)
